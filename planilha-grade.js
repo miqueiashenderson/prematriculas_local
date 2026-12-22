@@ -141,19 +141,20 @@ function rows_para_csv(rows) {
 async function obter_rows_grade(curriculo) {
     let rows = null;
     try {
-        const table = await fetch_gviz_table(`grade${curriculo}`);
-        rows = table_para_rows(table);
-    } catch (e1) {
+        const response = await fetch(`./dados/grade${curriculo}.csv`);
+        if (response.ok) {
+            const csvText = await response.text();
+            rows = parse_csv(csvText);
+        }
+    } catch (e0) {
+        rows = null;
+    }
+    if (!rows) {
         try {
-            const response = await fetch(`./dados/grade${curriculo}.csv`);
-            if (response.ok) {
-                const csvText = await response.text();
-                rows = parse_csv(csvText);
-            } else {
-                throw e1;
-            }
-        } catch (e2) {
-            throw e1;
+            const table = await fetch_gviz_table(`grade${curriculo}`);
+            rows = table_para_rows(table);
+        } catch (e1) {
+            rows = null;
         }
     }
     return rows;
