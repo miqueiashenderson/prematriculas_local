@@ -65,6 +65,48 @@ function table_para_rows(table) {
     return rows;
 }
 
+function parse_csv_line(line) {
+    let resultado = [];
+    let atual = '';
+    let dentro_aspas = false;
+    let i = 0;
+    while (i < line.length) {
+        let ch = line[i];
+        if (ch === '"') {
+            if (dentro_aspas && line[i + 1] === '"') {
+                atual = atual + '"';
+                i = i + 1;
+            } else {
+                dentro_aspas = !dentro_aspas;
+            }
+        } else {
+            if (ch === ',' && !dentro_aspas) {
+                resultado.push(atual);
+                atual = '';
+            } else {
+                atual = atual + ch;
+            }
+        }
+        i = i + 1;
+    }
+    resultado.push(atual);
+    return resultado;
+}
+
+function parse_csv(texto) {
+    let linhas = texto.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    let rows = [];
+    let i = 0;
+    while (i < linhas.length) {
+        let linha = linhas[i];
+        if (linha.trim() !== '') {
+            rows.push(parse_csv_line(linha));
+        }
+        i = i + 1;
+    }
+    return rows;
+}
+
 function rows_para_csv(rows) {
     let resultado = '';
     let i = 0;
@@ -88,12 +130,30 @@ function rows_para_csv(rows) {
     return resultado;
 }
 
+async function obter_rows_grade(curriculo) {
+    let rows = null;
+    try {
+        const table = await fetch_gviz_table(`grade${curriculo}`);
+        rows = table_para_rows(table);
+    } catch (e1) {
+        const url = `https://docs.google.com/spreadsheets/d/${GRADE_SPREADSHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=grade${curriculo}`;
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const response = await fetch(proxyUrl);
+        if (response.ok) {
+            const csvText = await response.text();
+            rows = parse_csv(csvText);
+        } else {
+            throw e1;
+        }
+    }
+    return rows;
+}
+
 export async function fetch_grade(curriculo) {
     let grade = null;
     try {
-        const table = await fetch_gviz_table(`grade${curriculo}`);
-        let rows = table_para_rows(table);
-        if (rows.length > 0) {
+        let rows = await obter_rows_grade(curriculo);
+        if (rows && rows.length > 0) {
             const header = rows[0];
             const ordemIdx = header.indexOf('ordem');
             let dataRows = rows.slice(1);
@@ -109,7 +169,7 @@ export async function fetch_grade(curriculo) {
         }
     } catch (err) {
         console.error('Error:', err);
-        alert("ERRO FATAL: grade curricular não disponível");
+        alert("ERRO FATAL: grade curricular não disponível: " + (err && err.message ? err.message : err));
     }
     return grade;
 }

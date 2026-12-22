@@ -84,20 +84,22 @@ async function render_main_view() {
     $grade.historico = historico;
     $grade.plano = plano_object.plano;
     $grade.periodo = PROX_PERIODO;
-    await $grade.promise_historico;
-    window.saved_plano_object = JSON.parse(JSON.stringify(plano_object));
-    $plano_matriculas.plano_object = plano_object;
+    try {
+        await $grade.promise_historico;
+        window.saved_plano_object = JSON.parse(JSON.stringify(plano_object));
+        $plano_matriculas.plano_object = plano_object;
 
-    $grade.addEventListener("status-change", (ev) => {
-        let plano_filtrado = $grade.plano.filter(d => d.status === "PLANEJADA");
-        $plano_matriculas.plano_object = {
-            eh_vazio: false,
-            matricula: matricula,
-            plano: plano_filtrado
-        }
-    });
-
-    hide_loading();
+        $grade.addEventListener("status-change", (ev) => {
+            let plano_filtrado = $grade.plano.filter(d => d.status === "PLANEJADA");
+            $plano_matriculas.plano_object = {
+                eh_vazio: false,
+                matricula: matricula,
+                plano: plano_filtrado
+            }
+        });
+    } finally {
+        hide_loading();
+    }
 }
 
 setup_help();
