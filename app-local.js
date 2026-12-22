@@ -1,8 +1,14 @@
 window.addEventListener('error', (e) => {
     let el = document.getElementById('immediate-loading');
     if (el) {
-        el.textContent = 'Erro: ' + (e.message || e.error);
+        let msg = (e.message || e.error || '');
+        let stack = (e.error && e.error.stack) ? e.error.stack : '';
+        el.textContent = 'Erro: ' + msg + '\n' + stack;
         el.classList.remove('hidden');
+        el.style.whiteSpace = 'pre-wrap';
+        el.style.fontSize = '12px';
+        el.style.padding = '20px';
+        el.style.alignItems = 'flex-start';
     }
 });
 window.addEventListener('unhandledrejection', (e) => {
@@ -76,7 +82,48 @@ function make_mock_plano() {
     return { plano: [], eh_vazio: false };
 }
 
+const STORAGE_KEY = 'prematricula-estado';
+
+function salvar_estado($grade) {
+    let disciplinas = Array.from($grade.querySelectorAll('cgcc-grade-disc'))
+        .filter($d => $d.model && $d.model.codigo && !String($d.model.codigo).startsWith('0000'))
+        .filter($d => $d.model.status === 'APROVADO' || $d.model.status === 'PLANEJADA')
+        .map($d => ({ codigo: $d.model.codigo, status: $d.model.status, periodo: $d.model.periodo || '' }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(disciplinas));
+}
+
+function restaurar_estado($grade) {
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+        let lista = [];
+        try {
+            lista = JSON.parse(raw);
+        } catch (e) {
+            lista = [];
+        }
+        let i = 0;
+        while (i < lista.length) {
+            let item = lista[i];
+            if (item && item.codigo) {
+                let $disc = $grade.querySelector(`#d${item.codigo}`);
+                if (!$disc && $grade.$opcionais) {
+                    $disc = $grade.$opcionais.querySelector(`#opt${item.codigo}`);
+                }
+                if ($disc) {
+                    $disc.model.status = item.status || 'PENDENTE';
+                    $disc.model.periodo = item.periodo || '';
+                    $disc.classList.remove('PENDENTE', 'APROVADO', 'PLANEJADA', 'EM_CURSO');
+                    $disc.classList.add($disc.model.status);
+                    $disc.update();
+                }
+            }
+            i = i + 1;
+        }
+    }
+}
+
 async function render_main_view() {
+  try {
     let historico = make_mock_historico();
     let matricula = historico.matricula_do_estudante;
 
@@ -101,20 +148,49 @@ async function render_main_view() {
     $grade.periodo = PROX_PERIODO;
     try {
         await $grade.promise_historico;
+        restaurar_estado($grade);
+        $grade.atualiza_status_opcionais();
+        $grade.sincroniza_slots_optativas();
+        $grade.filtra_opcionais();
+        let plano_inicial = Array.from($grade.querySelectorAll('cgcc-grade-disc'))
+            .filter($d => $d.model && $d.model.status === 'PLANEJADA' && !String($d.model.codigo).startsWith('0000'))
+            .map($d => ({ codigo: $d.model.codigo, status: $d.model.status, periodo: $d.model.periodo || '', turma: '' }));
+        $grade.plano = plano_inicial;
         window.saved_plano_object = JSON.parse(JSON.stringify(plano_object));
-        $plano_matriculas.plano_object = plano_object;
+        $plano_matriculas.plano_object = { eh_vazio: false, matricula: matricula, plano: plano_inicial };
 
         $grade.addEventListener("status-change", (ev) => {
-            let plano_filtrado = $grade.plano.filter(d => d.status === "PLANEJADA");
+            let plano_filtrado = Array.from($grade.querySelectorAll('cgcc-grade-disc'))
+                .filter($d => $d.model && $d.model.status === 'PLANEJADA' && !String($d.model.codigo).startsWith('0000'))
+                .map($d => ({ codigo: $d.model.codigo, status: $d.model.status, periodo: $d.model.periodo || '', turma: '' }));
+            $grade.plano = plano_filtrado;
             $plano_matriculas.plano_object = {
                 eh_vazio: false,
                 matricula: matricula,
                 plano: plano_filtrado
+            };
+            salvar_estado($grade);
+        });
+
+        $grade.addEventListener("change", (ev) => {
+            if (ev.target && ev.target.classList && ev.target.classList.contains('periodo-select')) {
+                salvar_estado($grade);
             }
         });
     } finally {
         hide_loading();
     }
+  } catch (e) {
+    let el = document.getElementById('immediate-loading');
+    if (el) {
+      el.textContent = 'Erro: ' + (e.message || e) + '\n' + (e.stack || '');
+      el.classList.remove('hidden');
+      el.style.whiteSpace = 'pre-wrap';
+      el.style.fontSize = '12px';
+      el.style.padding = '20px';
+      el.style.display = 'block';
+    }
+  }
 }
 
 setup_help();
