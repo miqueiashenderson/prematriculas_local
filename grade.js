@@ -19,7 +19,7 @@ class GradeElement extends HTMLElement {
         this.promise_historico = new Promise(async (resolve) => {
             grade.promise_grade.then(() => {
                 (async function check_for_historico() {
-                    if (!grade._historico || !grade.grade || !grade.grade.array) {
+                    if (!grade._historico || !grade.grade || !grade.grade.array || !grade.$container || !grade.$opcionais) {
                         setTimeout(check_for_historico, 100);
                         return;
                     }
@@ -36,7 +36,7 @@ class GradeElement extends HTMLElement {
         this.promise_plano = new Promise((resolve) => {
             grade.promise_historico.then(() => {
                 (function check_for_plano() {
-                    if (!grade._plano) {
+                    if (!grade._plano || !grade.$container) {
                         setTimeout(check_for_plano, 100);
                         return;
                     }
@@ -823,7 +823,8 @@ class GradeElement extends HTMLElement {
         }
 
         set periodo(novo_periodo) {
-            if (novo_periodo == PROX_PERIODO) {
+            let pode_aplicar = true;
+            if (novo_periodo == PROX_PERIODO && this.$container && this.$opcionais) {
                 const seen = new Set();
                 const em_curso = [
                     ...Array.from(this.$container.children),
@@ -838,18 +839,22 @@ class GradeElement extends HTMLElement {
                 if (em_curso.length > 0) {
                     const nomes = em_curso.map($d => $d.model.nome).join(", ");
                     alert(`Antes de planejar ${PROX_PERIODO}, você deve informar se irá concluir com sucesso ou não todas as disciplinas matriculadas em ${ESTE_PERIODO}: ${nomes}. Deixe em cinza aquelas em que vai conseguir passar e em branco aquelas em que não vai.`);
-                    return;
+                    pode_aplicar = false;
                 }
             }
-            this._periodo = novo_periodo;
-            this.atualiza_status_opcionais();
-            this.sincroniza_slots_optativas();
-            this.filtra_opcionais();
-            this.update();
-            if (novo_periodo == PROX_PERIODO && !this.old_plano.filter(e => e.status == 'PLANEJADA').length) {
-                setTimeout(() => {
-                    alert(`Indique quais disciplinas você quer matricular em ${PROX_PERIODO} e pras quais solicita vagas. Deixe em AZUL as disciplinas planejadas.`);
-                }, 0);
+            if (pode_aplicar) {
+                this._periodo = novo_periodo;
+                if (this.$container && this.$opcionais) {
+                    this.atualiza_status_opcionais();
+                    this.sincroniza_slots_optativas();
+                    this.filtra_opcionais();
+                    this.update();
+                    if (novo_periodo == PROX_PERIODO && (!this.old_plano || !this.old_plano.filter(e => e.status == 'PLANEJADA').length)) {
+                        setTimeout(() => {
+                            alert(`Indique quais disciplinas você quer matricular em ${PROX_PERIODO} e pras quais solicita vagas. Deixe em AZUL as disciplinas planejadas.`);
+                        }, 0);
+                    }
+                }
             }
         }
 
