@@ -101,9 +101,12 @@ class DisciplinaGradeElement extends HTMLElement {
                 this._clickTimeout = null;
             }
             this._clickTimeout = setTimeout(() => {
-                let tentou_planejar_sem_pre = this.tentou_planejar_sem_prereqs();
-                if (tentou_planejar_sem_pre) {
-                    this.$grade.piscar_prereqs_faltantes(this);
+                let tentou_marcar_sem_pre = this.tentou_marcar_sem_prereqs();
+                if (tentou_marcar_sem_pre) {
+                    let pulou = this.pular_bloqueio_para_pendente();
+                    if (!pulou) {
+                        this.$grade.piscar_prereqs_faltantes(this);
+                    }
                 } else {
                     if (this.model.disabled) {
                         alert(this.model.obs || "Disciplina não disponível para planejamento.");
@@ -116,12 +119,22 @@ class DisciplinaGradeElement extends HTMLElement {
         });
 
         this.addEventListener("mouseover", () => {
-            this.pre?.forEach($e => { $e.classList.add("pre"); });
+            let pres = this.obter_pres_recursivos();
+            let i = 0;
+            while (i < pres.length) {
+                pres[i].classList.add("pre");
+                i = i + 1;
+            }
             this.pos?.forEach($e => { $e.classList.add("pos"); });
         });
 
         this.addEventListener("mouseleave", () => {
-            this.pre?.forEach($e => { $e.classList.remove("pre"); });
+            let pres = this.obter_pres_recursivos();
+            let i = 0;
+            while (i < pres.length) {
+                pres[i].classList.remove("pre");
+                i = i + 1;
+            }
             this.pos?.forEach($e => { $e.classList.remove("pos"); });
         });
     }
@@ -183,11 +196,16 @@ class DisciplinaGradeElement extends HTMLElement {
         this.dispatchEvent(status_change);
     }
 
-    proximo_status() {
+    ciclo_status() {
         let ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
         if (this.$grade && this.$grade.periodo === PROX_PERIODO) {
             ciclo = [Status.PENDENTE, Status.PLANEJADA];
         }
+        return ciclo;
+    }
+
+    proximo_status() {
+        let ciclo = this.ciclo_status();
         let idx = ciclo.indexOf(this.model.status);
         let proximo = ciclo[0];
         if (idx >= 0) {
@@ -196,11 +214,28 @@ class DisciplinaGradeElement extends HTMLElement {
         return proximo;
     }
 
-    tentou_planejar_sem_prereqs() {
+    tentou_marcar_sem_prereqs() {
         let resultado = false;
         if (!this.model.codigo.startsWith('0000')) {
             let new_status = this.proximo_status();
-            resultado = new_status === Status.PLANEJADA && this.$grade && !this.$grade.prereqs_satisfeitos(this);
+            let exige_pre = new_status === Status.PLANEJADA || new_status === Status.APROVADO;
+            resultado = exige_pre && this.$grade && !this.$grade.prereqs_satisfeitos(this);
+        }
+        return resultado;
+    }
+
+    pular_bloqueio_para_pendente() {
+        let resultado = false;
+        let ciclo = this.ciclo_status();
+        let idx = ciclo.indexOf(this.model.status);
+        if (idx >= 0) {
+            let seguinte = ciclo[(idx + 2) % ciclo.length];
+            let bloqueado = this.tentou_marcar_sem_prereqs();
+            if (bloqueado && seguinte === Status.PENDENTE && this.model.status !== Status.PENDENTE) {
+                this.set_status(Status.PENDENTE);
+                this.update();
+                resultado = true;
+            }
         }
         return resultado;
     }
@@ -212,6 +247,29 @@ class DisciplinaGradeElement extends HTMLElement {
             let new_status = this.proximo_status();
             this.set_status(new_status);
         }
+    }
+
+    obter_pres_recursivos() {
+        let resultado = [];
+        let visitados = new Set();
+        let pilha = Array.from(this.pre || []);
+        let indice = 0;
+        while (indice < pilha.length) {
+            let $pre = pilha[indice];
+            let codigo = $pre.model?.codigo;
+            if (codigo && !visitados.has(codigo)) {
+                visitados.add(codigo);
+                resultado.push($pre);
+                let proximos = Array.from($pre.pre || []);
+                let j = 0;
+                while (j < proximos.length) {
+                    pilha.push(proximos[j]);
+                    j = j + 1;
+                }
+            }
+            indice = indice + 1;
+        }
+        return resultado;
     }
 
     has_changed() {
