@@ -29,7 +29,7 @@ function fetch_gviz_table(sheet) {
         timer = setTimeout(() => {
             cleanup();
             reject(new Error('timeout ao carregar gviz'));
-        }, 10000);
+        }, 3000);
         const base = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq`;
         const params = new URLSearchParams({
             sheet: sheet,
@@ -144,13 +144,15 @@ async function obter_rows_alocacao(periodo) {
         const table = await fetch_gviz_table(periodo);
         rows = table_para_rows(table);
     } catch (e1) {
-        const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(periodo)}`;
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-        const response = await fetch(proxyUrl);
-        if (response.ok) {
-            const csvText = await response.text();
-            rows = parse_csv(csvText);
-        } else {
+        try {
+            const response = await fetch(`./dados/alocacao-${periodo}.csv`);
+            if (response.ok) {
+                const csvText = await response.text();
+                rows = parse_csv(csvText);
+            } else {
+                throw e1;
+            }
+        } catch (e2) {
             throw e1;
         }
     }
