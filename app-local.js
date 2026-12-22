@@ -25,8 +25,14 @@ function setup_help() {
     if (help_template) {
         $body.appendChild(help_template.content.cloneNode(true));
         let $help = document.getElementById("help-overlay");
-        if ($help && !localStorage.getItem("help-lido")) {
-            $help.classList.toggle("visible");
+        if ($help) {
+            if (!localStorage.getItem("help-lido")) {
+                $help.classList.toggle("visible");
+            }
+            $help.addEventListener("click", function() {
+                $help.classList.remove("visible");
+                localStorage.setItem("help-lido", "true");
+            });
         }
     }
     document.addEventListener("keydown", function(event) {
