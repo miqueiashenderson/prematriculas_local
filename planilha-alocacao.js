@@ -6,7 +6,11 @@ function fetch_gviz_table(sheet) {
     return new Promise((resolve, reject) => {
         const cbName = '_gviz_cb_' + Math.random().toString(36).slice(2);
         const script = document.createElement('script');
+        let timer = null;
         const cleanup = () => {
+            if (timer) {
+                clearTimeout(timer);
+            }
             delete window[cbName];
             script.remove();
         };
@@ -22,6 +26,10 @@ function fetch_gviz_table(sheet) {
             cleanup();
             reject(new Error('falha ao carregar gviz'));
         };
+        timer = setTimeout(() => {
+            cleanup();
+            reject(new Error('timeout ao carregar gviz'));
+        }, 10000);
         const base = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq`;
         const params = new URLSearchParams({
             sheet: sheet,
