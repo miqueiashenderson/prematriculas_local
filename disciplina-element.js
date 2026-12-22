@@ -61,7 +61,8 @@ class DisciplinaGradeElement extends HTMLElement {
                 cgcc-grade-disc.pre, cgcc-grade-disc.pos { transform: scale(1.06); border: 3px darkred solid; filter: brightness(110%); color: black; }
                 cgcc-grade-disc.pos { transform: scale(1.06); filter: brightness(110%); color: black; border: 3px darkgreen solid; }
                 cgcc-grade-disc { display: grid; grid-template-rows: 1fr auto; }
-                disc-rodape { display: flex; justify-content: space-between; font-size: 85%; filter: brightness(110%); }
+                disc-rodape { display: flex; justify-content: space-between; font-size: 85%; filter: brightness(110%); gap: 4px; }
+                .disc-periodo { font-weight: 700; font-size: 110%; }
                 .APROVADO.OPTATIVA, .APROVADO.OPTATIVA_GERAL { background-color: #a0b0c0 !important; }
                 .APROVADO.OPTATIVA_ESPECIFICA { background-color: #a0c0a0 !important; }
                 cgcc-grade-disc.dis-PLANEJADA { background: color-mix(in srgb, var(--cor-PLANEJADA), white 60%); border-color: black; color: black; }
@@ -161,9 +162,10 @@ class DisciplinaGradeElement extends HTMLElement {
             this.classList.add("MATRICULADA");
         }
         if (this.model.status == "PLANEJADA") {
-            this.model.periodo = this.model.periodo || PROX_PERIODO;
+            this.model.periodo = this.model.periodo || this.$grade?.periodo || PROX_PERIODO;
         }
-        this.$rodape.innerHTML = `<div>${this.model.horas}</div><div>${this.model.periodo}</div>`;
+        let periodoTxt = this.model.periodo || "";
+        this.$rodape.innerHTML = `<div>${this.model.horas || ""}</div><div class="disc-periodo">${periodoTxt}</div>`;
         if (this.model.eh_equivalente) {
             this.classList.add("EQUIVALENTE");
         }
@@ -245,6 +247,17 @@ class DisciplinaGradeElement extends HTMLElement {
             alert("Para planejar optativas, escolha no quadro de optativas abaixo.");
         } else {
             let new_status = this.proximo_status();
+            if (new_status === Status.APROVADO || new_status === Status.PLANEJADA) {
+                if (!this.model.periodo) {
+                    this.model.periodo = this.$grade?.periodo || PROX_PERIODO;
+                }
+                if (this.$grade && this.$grade.periodo) {
+                    this.model.periodo = this.$grade.periodo;
+                }
+            }
+            if (new_status === Status.PENDENTE) {
+                this.model.periodo = "";
+            }
             this.set_status(new_status);
         }
     }
