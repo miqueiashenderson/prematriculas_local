@@ -69,12 +69,10 @@ async function render_main_view() {
     $matricula.innerText = historico.matricula_do_estudante;
     $main.innerHTML = `
         <div id="migrou" style="display:none"></div>
-        <tabs-container></tabs-container>
         <cgcc-grade ano="${historico.codigo_do_curriculo}"></cgcc-grade>
         <cgcc-plano-matriculas></cgcc-plano-matriculas>
     `;
 
-    let $tabs = $main.querySelector("tabs-container");
     let $grade = $main.querySelector("cgcc-grade");
     window.g = $grade;
 
@@ -85,6 +83,7 @@ async function render_main_view() {
 
     $grade.historico = historico;
     $grade.plano = plano_object.plano;
+    $grade.periodo = PROX_PERIODO;
     await $grade.promise_historico;
     window.saved_plano_object = JSON.parse(JSON.stringify(plano_object));
     $plano_matriculas.plano_object = plano_object;
@@ -96,41 +95,6 @@ async function render_main_view() {
             matricula: matricula,
             plano: plano_filtrado
         }
-    });
-
-    let ativa_periodo = function ($clicked_tab) {
-        let previous_periodo = $grade.periodo;
-        $grade.periodo = $clicked_tab.periodo;
-
-        if ($grade.periodo !== previous_periodo) {
-            Array.from($tabs.children).forEach($tab => {
-                if ($tab.periodo == $clicked_tab.periodo) {
-                    $tab.classList.add("active-tab");
-                } else {
-                    $tab.classList.remove("active-tab");
-                }
-            });
-        }
-    };
-
-    let periodos = [
-        "2023.1", "2023.2",
-        "2024.1", "2024.2",
-        "2025.1", "2025.2",
-        ESTE_PERIODO, PROX_PERIODO
-    ];
-
-    periodos.forEach(periodo => {
-        let $tab = document.createElement("tab-button");
-        $tab.innerHTML = periodo;
-        $tab.periodo = periodo;
-        if (periodo == ESTE_PERIODO) {
-            $tab.classList.add("active-tab");
-        }
-        $tabs.appendChild($tab);
-        $tab.addEventListener("click", (ev) => {
-            ativa_periodo(ev.target);
-        });
     });
 
     hide_loading();

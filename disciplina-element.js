@@ -63,6 +63,7 @@ class DisciplinaGradeElement extends HTMLElement {
                 cgcc-grade-disc { display: grid; grid-template-rows: 1fr auto; }
                 disc-rodape { display: flex; justify-content: space-between; font-size: 85%; filter: brightness(110%); gap: 4px; }
                 .disc-periodo { font-weight: 700; font-size: 110%; }
+                .periodo-select { width: auto; max-width: 100%; font-size: 10px; padding: 1px 2px; border: 1px solid #999; border-radius: 4px; background: rgba(255,255,255,0.8); color: #222; }
                 .APROVADO.OPTATIVA, .APROVADO.OPTATIVA_GERAL { background-color: #a0b0c0 !important; }
                 .APROVADO.OPTATIVA_ESPECIFICA { background-color: #a0c0a0 !important; }
                 cgcc-grade-disc.dis-PLANEJADA { background: color-mix(in srgb, var(--cor-PLANEJADA), white 60%); border-color: black; color: black; }
@@ -96,27 +97,30 @@ class DisciplinaGradeElement extends HTMLElement {
             this.classList.remove(old_status);
             this.model.status = new_status;
         });
-        this.addEventListener("click", () => {
-            if (this._clickTimeout) {
-                clearTimeout(this._clickTimeout);
-                this._clickTimeout = null;
-            }
-            this._clickTimeout = setTimeout(() => {
-                let tentou_marcar_sem_pre = this.tentou_marcar_sem_prereqs();
-                if (tentou_marcar_sem_pre) {
-                    let pulou = this.pular_bloqueio_para_pendente();
-                    if (!pulou) {
-                        this.$grade.piscar_prereqs_faltantes(this);
-                    }
-                } else {
-                    if (this.model.disabled) {
-                        alert(this.model.obs || "Disciplina não disponível para planejamento.");
-                    } else {
-                        this.toggle_status();
-                        this.update();
-                    }
+        this.addEventListener("click", (ev) => {
+            let clicou_select = ev.target && ev.target.closest && ev.target.closest('.periodo-select');
+            if (!clicou_select) {
+                if (this._clickTimeout) {
+                    clearTimeout(this._clickTimeout);
+                    this._clickTimeout = null;
                 }
-            }, 200);
+                this._clickTimeout = setTimeout(() => {
+                    let tentou_marcar_sem_pre = this.tentou_marcar_sem_prereqs();
+                    if (tentou_marcar_sem_pre) {
+                        let pulou = this.pular_bloqueio_para_pendente();
+                        if (!pulou) {
+                            this.$grade.piscar_prereqs_faltantes(this);
+                        }
+                    } else {
+                        if (this.model.disabled) {
+                            alert(this.model.obs || "Disciplina não disponível para planejamento.");
+                        } else {
+                            this.toggle_status();
+                            this.update();
+                        }
+                    }
+                }, 200);
+            }
         });
 
         this.addEventListener("mouseover", () => {
@@ -144,6 +148,16 @@ class DisciplinaGradeElement extends HTMLElement {
         Object.assign(this.model, data);
     }
 
+    get_periodos_opcoes() {
+        return [
+            "2023.1", "2023.2",
+            "2024.1", "2024.2",
+            "2025.1", "2025.2",
+            "2026.1", "2026.2",
+            "2027.1", "2027.2"
+        ];
+    }
+
     update() {
         if (["OPTATIVA", "OPTATIVA_GERAL", "OPTATIVA_ESPECIFICA"].includes(this.model.tipo)) {
             this.$nome.innerHTML = `${this.model.nome}`;
@@ -165,7 +179,30 @@ class DisciplinaGradeElement extends HTMLElement {
             this.model.periodo = this.model.periodo || this.$grade?.periodo || PROX_PERIODO;
         }
         let periodoTxt = this.model.periodo || "";
-        this.$rodape.innerHTML = `<div>${this.model.horas || ""}</div><div class="disc-periodo">${periodoTxt}</div>`;
+        let seletorPeriodo = "";
+        if (this.model.status === Status.APROVADO || this.model.status === Status.PLANEJADA) {
+            let opcoes = this.get_periodos_opcoes();
+            let optionsHtml = `<option value="">semestre</option>`;
+            let i = 0;
+            while (i < opcoes.length) {
+                let p = opcoes[i];
+                let selected = this.model.periodo === p ? " selected" : "";
+                optionsHtml += `<option value="${p}"${selected}>${p}</option>`;
+                i = i + 1;
+            }
+            seletorPeriodo = `<select class="periodo-select">${optionsHtml}</select>`;
+        }
+        this.$rodape.innerHTML = `<div>${this.model.horas || ""}</div><div class="disc-periodo">${seletorPeriodo || periodoTxt}</div>`;
+
+        let $select = this.$rodape.querySelector('.periodo-select');
+        if ($select) {
+            $select.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+            });
+            $select.addEventListener('change', (ev) => {
+                this.model.periodo = ev.target.value;
+            });
+        }
         if (this.model.eh_equivalente) {
             this.classList.add("EQUIVALENTE");
         }
@@ -200,9 +237,6 @@ class DisciplinaGradeElement extends HTMLElement {
 
     ciclo_status() {
         let ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
-        if (this.$grade && this.$grade.periodo === PROX_PERIODO) {
-            ciclo = [Status.PENDENTE, Status.PLANEJADA];
-        }
         return ciclo;
     }
 
@@ -247,13 +281,11 @@ class DisciplinaGradeElement extends HTMLElement {
             alert("Para planejar optativas, escolha no quadro de optativas abaixo.");
         } else {
             let new_status = this.proximo_status();
-            if (new_status === Status.APROVADO || new_status === Status.PLANEJADA) {
-                if (!this.model.periodo) {
-                    this.model.periodo = this.$grade?.periodo || PROX_PERIODO;
-                }
-                if (this.$grade && this.$grade.periodo) {
-                    this.model.periodo = this.$grade.periodo;
-                }
+            if (new_status === Status.APROVADO) {
+                this.model.periodo = ESTE_PERIODO;
+            }
+            if (new_status === Status.PLANEJADA) {
+                this.model.periodo = PROX_PERIODO;
             }
             if (new_status === Status.PENDENTE) {
                 this.model.periodo = "";
