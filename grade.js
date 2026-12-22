@@ -402,12 +402,9 @@ class GradeElement extends HTMLElement {
 
     prereqs_faltantes($disc) {
         let faltantes = [];
+        let visitados = new Set();
+        let pilha = [$disc.model.codigo];
         const curriculo = this.historico?.codigo_do_curriculo;
-        const disc_grade = this.grade[$disc.model.codigo];
-        let reqs = [];
-        if (disc_grade && disc_grade.reqs) {
-            reqs = disc_grade.reqs.trim().split(" ").filter(e => e);
-        }
 
         const concluiu = (cod) => {
             let resultado = false;
@@ -424,25 +421,48 @@ class GradeElement extends HTMLElement {
             return resultado;
         };
 
-        let i = 0;
-        while (i < reqs.length) {
-            let req = reqs[i];
-            if (!concluiu(req)) {
-                const cods = req.split(':');
-                let j = 0;
-                while (j < cods.length) {
-                    let cod = cods[j];
-                    let $pre = this.$container.querySelector(`#d${cod}`);
-                    if (!$pre && this.$opcionais) {
-                        $pre = this.$opcionais.querySelector(`#opt${cod}`);
-                    }
-                    if ($pre && !faltantes.includes($pre)) {
-                        faltantes.push($pre);
-                    }
-                    j = j + 1;
-                }
+        let indice = 0;
+        while (indice < pilha.length) {
+            let codigo_atual = pilha[indice];
+            let disc_grade = this.grade[codigo_atual];
+            let reqs = [];
+            if (disc_grade && disc_grade.reqs) {
+                reqs = disc_grade.reqs.trim().split(" ").filter(e => e);
             }
-            i = i + 1;
+            let i = 0;
+            while (i < reqs.length) {
+                let req = reqs[i];
+                if (!concluiu(req)) {
+                    const cods = req.split(':');
+                    let j = 0;
+                    while (j < cods.length) {
+                        let cod = cods[j];
+                        if (!visitados.has(cod)) {
+                            visitados.add(cod);
+                            let $pre = this.$container.querySelector(`#d${cod}`);
+                            if (!$pre && this.$opcionais) {
+                                $pre = this.$opcionais.querySelector(`#opt${cod}`);
+                            }
+                            if (!$pre) {
+                                let equiv = REV_EQUIV[curriculo]?.[cod];
+                                if (equiv) {
+                                    $pre = this.$container.querySelector(`#d${equiv}`);
+                                    if (!$pre && this.$opcionais) {
+                                        $pre = this.$opcionais.querySelector(`#opt${equiv}`);
+                                    }
+                                }
+                            }
+                            if ($pre && !faltantes.includes($pre)) {
+                                faltantes.push($pre);
+                            }
+                            pilha.push(cod);
+                        }
+                        j = j + 1;
+                    }
+                }
+                i = i + 1;
+            }
+            indice = indice + 1;
         }
         return faltantes;
     }
