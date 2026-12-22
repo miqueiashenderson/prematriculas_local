@@ -1,3 +1,18 @@
+window.addEventListener('error', (e) => {
+    let el = document.getElementById('immediate-loading');
+    if (el) {
+        el.textContent = 'Erro: ' + (e.message || e.error);
+        el.classList.remove('hidden');
+    }
+});
+window.addEventListener('unhandledrejection', (e) => {
+    let el = document.getElementById('immediate-loading');
+    if (el) {
+        el.textContent = 'Erro: ' + ((e.reason && e.reason.message) ? e.reason.message : e.reason);
+        el.classList.remove('hidden');
+    }
+});
+
 import { status_planeje, TOTAL_HORAS_EXIGIDO, ESTE_PERIODO, PROX_PERIODO, get_alocacao } from './cgcc-dados.js';
 import './plano-matriculas.js';
 import './grade.js';
