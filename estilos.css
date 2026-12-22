@@ -50,3 +50,15 @@ select { width: 100%; padding: 2px; border: none; border-radius: 4px; background
 tabs-container { display: flex; column-gap: 3px; padding: 0 1em 1em 1em; }
 tab-button { appearance: none; background: none; background-color: #ddd; margin: 0; font: inherit; color: inherit; text-align: inherit; display: inline-block; padding: 10px 20px; cursor: pointer; border: none; }
 .active-tab { background-color: #fff; border-bottom: 2px solid blue; }
+
+@keyframes pisca-pre-req {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+  20%, 60% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.9); background-color: #fecaca; border-color: #dc2626; color: #7f1d1d; }
+  40%, 80% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.4); background-color: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+}
+
+cgcc-grade-disc.pre-req-faltante {
+  animation: pisca-pre-req 0.45s ease-in-out 4;
+  border-color: #dc2626 !important;
+  z-index: 200;
+}

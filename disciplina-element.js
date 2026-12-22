@@ -101,12 +101,17 @@ class DisciplinaGradeElement extends HTMLElement {
                 this._clickTimeout = null;
             }
             this._clickTimeout = setTimeout(() => {
-                if (this.model.disabled) {
-                    alert(this.model.obs || "Disciplina não disponível para planejamento.");
-                    return;
+                let tentou_planejar_sem_pre = this.tentou_planejar_sem_prereqs();
+                if (tentou_planejar_sem_pre) {
+                    this.$grade.piscar_prereqs_faltantes(this);
+                } else {
+                    if (this.model.disabled) {
+                        alert(this.model.obs || "Disciplina não disponível para planejamento.");
+                    } else {
+                        this.toggle_status();
+                        this.update();
+                    }
                 }
-                this.toggle_status();
-                this.update();
             }, 200);
         });
 
@@ -178,18 +183,31 @@ class DisciplinaGradeElement extends HTMLElement {
         this.dispatchEvent(status_change);
     }
 
+    proximo_status() {
+        const ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
+        let idx = ciclo.indexOf(this.model.status);
+        if (idx < 0) {
+            idx = 0;
+        }
+        return ciclo[(idx + 1) % ciclo.length];
+    }
+
+    tentou_planejar_sem_prereqs() {
+        let resultado = false;
+        if (!this.model.codigo.startsWith('0000')) {
+            let new_status = this.proximo_status();
+            resultado = new_status === Status.PLANEJADA && this.$grade && !this.$grade.prereqs_satisfeitos(this);
+        }
+        return resultado;
+    }
+
     toggle_status() {
         if (this.model.codigo.startsWith('0000')) {
             alert("Para planejar optativas, escolha no quadro de optativas abaixo.");
-            return;
+        } else {
+            let new_status = this.proximo_status();
+            this.set_status(new_status);
         }
-
-        const ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
-        let idx = ciclo.indexOf(this.model.status);
-        if (idx < 0) idx = 0;
-        let new_status = ciclo[(idx + 1) % ciclo.length];
-
-        this.set_status(new_status);
     }
 
     has_changed() {

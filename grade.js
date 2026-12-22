@@ -395,6 +395,74 @@ class GradeElement extends HTMLElement {
 
     }
 
+    prereqs_satisfeitos($disc) {
+        const faltantes = this.prereqs_faltantes($disc);
+        return faltantes.length === 0;
+    }
+
+    prereqs_faltantes($disc) {
+        let faltantes = [];
+        const curriculo = this.historico?.codigo_do_curriculo;
+        const disc_grade = this.grade[$disc.model.codigo];
+        let reqs = [];
+        if (disc_grade && disc_grade.reqs) {
+            reqs = disc_grade.reqs.trim().split(" ").filter(e => e);
+        }
+
+        const concluiu = (cod) => {
+            let resultado = false;
+            if (cod) {
+                const cods = cod.split(':');
+                let i = 0;
+                while (i < cods.length && !resultado) {
+                    let c = cods[i];
+                    let equiv = REV_EQUIV[curriculo]?.[c];
+                    resultado = this.cods_concluidas.includes(c) || (equiv ? this.cods_concluidas.includes(equiv) : false);
+                    i = i + 1;
+                }
+            }
+            return resultado;
+        };
+
+        let i = 0;
+        while (i < reqs.length) {
+            let req = reqs[i];
+            if (!concluiu(req)) {
+                const cods = req.split(':');
+                let j = 0;
+                while (j < cods.length) {
+                    let cod = cods[j];
+                    let $pre = this.$container.querySelector(`#d${cod}`);
+                    if (!$pre && this.$opcionais) {
+                        $pre = this.$opcionais.querySelector(`#opt${cod}`);
+                    }
+                    if ($pre && !faltantes.includes($pre)) {
+                        faltantes.push($pre);
+                    }
+                    j = j + 1;
+                }
+            }
+            i = i + 1;
+        }
+        return faltantes;
+    }
+
+    piscar_prereqs_faltantes($disc) {
+        const faltantes = this.prereqs_faltantes($disc);
+        let i = 0;
+        while (i < faltantes.length) {
+            let $pre = faltantes[i];
+            $pre.classList.remove("pre-req-faltante");
+            void $pre.offsetWidth;
+            $pre.classList.add("pre-req-faltante");
+            $pre.addEventListener("animationend", function handler() {
+                $pre.classList.remove("pre-req-faltante");
+                $pre.removeEventListener("animationend", handler);
+            });
+            i = i + 1;
+        }
+    }
+
     atualiza_status_opcionais() {
         //console.log("DEBUG atualiza_status_opcionais: START");
         const curriculo = this.historico?.codigo_do_curriculo;
