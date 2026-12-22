@@ -184,12 +184,16 @@ class DisciplinaGradeElement extends HTMLElement {
     }
 
     proximo_status() {
-        const ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
-        let idx = ciclo.indexOf(this.model.status);
-        if (idx < 0) {
-            idx = 0;
+        let ciclo = [Status.PENDENTE, Status.APROVADO, Status.PLANEJADA];
+        if (this.$grade && this.$grade.periodo === PROX_PERIODO) {
+            ciclo = [Status.PENDENTE, Status.PLANEJADA];
         }
-        return ciclo[(idx + 1) % ciclo.length];
+        let idx = ciclo.indexOf(this.model.status);
+        let proximo = ciclo[0];
+        if (idx >= 0) {
+            proximo = ciclo[(idx + 1) % ciclo.length];
+        }
+        return proximo;
     }
 
     tentou_planejar_sem_prereqs() {
